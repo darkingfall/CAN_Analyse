@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CANalyst-II 收发台</title>
+<style>
+  :root {
+    --bg: #0b0e13;
+    --panel: #12161d;
+    --panel-2: #171c25;
+    --line: #232a36;
+    --text: #d7dee9;
+    --muted: #7d8899;
+    --accent: #4c8dff;
+    --green: #2ecc8f;
+    --amber: #e3b341;
+    --red: #ff5d5d;
+    --mono: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+  }
+  button, input, select { font-family: inherit; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #141a23, #0e1219);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #4c8dff, #2ecc8f);
+    color: #06101f; font-weight: 800; font-size: 11px; letter-spacing: .5px;
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .3px; }
+  .brand p { margin: 0; font-size: 11px; color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: #10151d;
+    font-size: 11.5px; color: var(--muted); white-space: nowrap;
+  }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: #4a5464; }
+  .chip.ok { color: #9fe8c8; border-color: #1f4d3c; }
+  .chip.ok i { background: var(--green); box-shadow: 0 0 8px #2ecc8f88; }
+  .chip.warn { color: #f0d99a; border-color: #4d411f; }
+  .chip.warn i { background: var(--amber); }
+  .chip.err { color: #ffb3b3; border-color: #4d2525; }
+  .chip.err i { background: var(--red); }
+
+  /* ---------- 布局 ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: 372px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+    height: calc(100vh - 60px);
+  }
+  .side { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding-right: 2px; }
+  .side::-webkit-scrollbar, .table-wrap::-webkit-scrollbar { width: 9px; height: 9px; }
+  .side::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb {
+    background: #2a3240; border-radius: 6px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 13px 14px 14px;
+  }
+  .card h2 {
+    margin: 0 0 11px; font-size: 12px; font-weight: 600;
+    color: #a9b4c4; letter-spacing: .6px; text-transform: uppercase;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  /* ---------- 表单 ---------- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field > label { font-size: 11px; color: var(--muted); }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 7px 9px; border-radius: 6px;
+    border: 1px solid var(--line); background: #0c1017; color: var(--text);
+    outline: none; font-size: 12.5px; min-width: 0;
+  }
+  input:focus, select:focus { border-color: #3c6fd1; box-shadow: 0 0 0 2px #4c8dff22; }
+  input:disabled { opacity: .38; }
+  .mono { font-family: var(--mono); letter-spacing: .4px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.45; word-break: break-all; }
+
+  .btn {
+    border: 1px solid var(--line); background: #1b222d; color: var(--text);
+    padding: 7px 13px; border-radius: 6px; cursor: pointer; font-size: 12.5px;
+    transition: .15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: #232c39; border-color: #33404f; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.primary { background: #2b6de0; border-color: #2b6de0; color: #fff; font-weight: 600; }
+  .btn.primary:hover:not(:disabled) { background: #3b7df0; }
+  .btn.ghost { background: transparent; }
+  .btn.danger { color: #ff9c9c; border-color: #4a2626; }
+  .btn.danger:hover:not(:disabled) { background: #33191b; }
+  .btn.sm { padding: 4px 9px; font-size: 11.5px; }
+
+  .radios { display: flex; gap: 14px; flex-wrap: wrap; }
+  .radios label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #b6c0cf; cursor: pointer; }
+  input[type=radio], input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
+
+  .bytes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .bytes input {
+    text-align: center; padding: 7px 2px; font-family: var(--mono);
+    font-size: 12px; text-transform: uppercase;
+  }
+
+  .history { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .hchip {
+    font-family: var(--mono); font-size: 10.5px; color: #9fb6d6;
+    border: 1px solid #2a3446; background: #0f141c;
+    padding: 3px 7px; border-radius: 5px; cursor: pointer; white-space: nowrap;
+  }
+  .hchip:hover { border-color: var(--accent); color: #cfe0ff; }
+
+  /* ---------- 周期任务 ---------- */
+  .cycle-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 9px; border-radius: 7px; background: #0f141c;
+    border: 1px solid var(--line); margin-bottom: 7px; font-size: 11.5px;
+  }
+  .cycle-item .cid { font-family: var(--mono); color: #cfe0ff; }
+  .cycle-item .meta { color: var(--muted); font-family: var(--mono); }
+
+  /* ---------- 监视器 ---------- */
+  .monitor { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+  .monitor-head {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 11px 13px; border-bottom: 1px solid var(--line);
+  }
+  .monitor-head input[type=text] { width: 190px; }
+  .monitor-head select { width: auto; }
+  .stats { display: flex; gap: 18px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #0f131a; }
+  .stat { display: flex; flex-direction: column; }
+  .stat b { font-family: var(--mono); font-size: 15px; font-weight: 600; color: #e6edf7; }
+  .stat span { font-size: 10.5px; color: var(--muted); }
+
+  .table-wrap { flex: 1; overflow: auto; min-height: 0; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: #1a212c; color: #94a2b6; font-weight: 600;
+    font-size: 11px; text-align: left; padding: 8px 10px;
+    border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  tbody td { padding: 5px 10px; border-bottom: 1px solid #1a2029; white-space: nowrap; color: #c3ccda; }
+  tbody tr:hover td { background: #161d27; }
+  td.num { color: #55617280; }
+  td.time { color: #93a1b5; }
+  td.data { color: #dfe8f5; letter-spacing: 1px; }
+  .dir {
+    display: inline-block; padding: 1px 7px; border-radius: 4px;
+    font-size: 10.5px; font-weight: 600;
+  }
+  .dir.rx { color: #7ee2b8; background: #123528; }
+  .dir.tx { color: #8fc0ff; background: #142a45; }
+  .ext-tag { color: #e3b341; }
+
+  .empty { padding: 48px 20px; text-align: center; color: #556072; font-size: 12.5px; }
+  .empty code { font-family: var(--mono); color: #7d8899; }
+
+  /* ---------- 提示条 ---------- */
+  .banner {
+    display: flex; gap: 9px; align-items: flex-start;
+    padding: 9px 12px; margin-bottom: 12px; border-radius: 8px;
+    background: #2a2313; border: 1px solid #4d411f; color: #f0d99a;
+    font-size: 11.5px; line-height: 1.5;
+  }
+  .banner.hidden { display: none; }
+  .banner.err { background: #2a1517; border-color: #4d2525; color: #ffb3b3; }
+
+  .toasts {
+    position: fixed; right: 18px; bottom: 18px; z-index: 99;
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  }
+  .toast {
+    padding: 9px 13px; border-radius: 8px; font-size: 12.5px; max-width: 380px;
+    background: #1c2530; border: 1px solid #33404f; color: #dfe7f2;
+    box-shadow: 0 8px 24px #0008; animation: slide .18s ease-out;
+  }
+  .toast.error { border-color: #5a2a2a; background: #2a1719; color: #ffb9b9; }
+  .toast.ok { border-color: #1f4d3c; background: #12261f; color: #a8ecd0; }
+  @keyframes slide { from { opacity: 0; transform: translateY(6px); } }
+
+  .divider { height: 1px; background: var(--line); margin: 12px 0; }
+
+  @media (max-width: 980px) {
+    body { overflow: auto; }
+    .layout { grid-template-columns: 1fr; height: auto; }
+    .monitor { height: 70vh; }
+    .side { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">CAN</div>
+    <div>
+      <h1>CANalyst-II 收发台</h1>
+      <p>USB-CAN 总线监视与调试</p>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chipDll"><i></i>DLL 检测中</span>
+    <span class="chip" id="chipDev"><i></i>设备未打开</span>
+    <span class="chip" id="chipLink"><i></i>实时连接中</span>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="side">
+
+    <div id="banner" class="banner hidden"></div>
+
+    <section class="card">
+      <h2>连接配置</h2>
+      <div class="grid2">
+        <div class="field">
+          <label>设备类型</label>
+          <select id="deviceType"></select>
+        </div>
+        <div class="field">
+          <label>设备索引</label>
+          <select id="deviceIndex">
+            <option value="0">0</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>通道</label>
+          <select id="channel">
+            <option value="0">CAN 1</option>
+            <option value="1">CAN 2</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>波特率</label>
+          <select id="baud"></select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:11px">
+        <button class="btn primary" id="btnOpen">启动设备</button>
+        <button class="btn" id="btnClose" disabled>关闭设备</button>
+        <div class="spacer"></div>
+        <button class="btn ghost sm" id="btnBoard" disabled>设备信息</button>
+      </div>
+      <div class="divider"></div>
+      <div class="hint" id="dllInfo">正在检测 ControlCAN.dll…</div>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="dllPath" placeholder="ControlCAN.dll 路径">
+        <button class="btn sm" id="btnReloadDll">重新加载</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>发送帧</h2>
+      <div class="row" style="margin-bottom:10px">
+        <div class="field" style="flex:1">
+          <label>帧 ID（十六进制）</label>
+          <input type="text" id="canId" class="mono" value="123" placeholder="123">
+        </div>
+        <div class="field" style="width:78px">
+          <label>DLC</label>
+          <select id="dlc">
+            <option>0</option><option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option><option>7</option>
+            <option selected>8</option>
+          </select>
+        </div>
+      </div>
+      <div class="radios" style="margin-bottom:11px">
+        <label><input type="radio" name="fmt" value="std" checked>标准帧</label>
+        <label><input type="radio" name="fmt" value="ext">扩展帧</label>
+        <label><input type="radio" name="kind" value="data" checked>数据帧</label>
+        <label><input type="radio" name="kind" value="rtr">远程帧</label>
+      </div>
+      <div class="bytes" id="dataBytes"></div>
+      <div class="row" style="margin-top:11px">
+        <button class="btn primary" id="btnSend">发送</button>
+        <button class="btn" id="btnClearData">清空数据</button>
+        <div class="spacer"></div>
+        <label class="hint" style="display:flex;gap:5px;align-items:center">
+          <span>间隔(ms)</span>
+          <input type="number" id="cycleMs" value="100" min="10" step="10" style="width:74px">
+        </label>
+        <button class="btn" id="btnCycle">周期发送</button>
+      </div>
+      <div class="history" id="history"></div>
+    </section>
+
+    <section class="card">
+      <h2>周期任务 <span class="hint" id="cycleCount"></span></h2>
+      <div id="cycleList"><div class="hint">暂无周期发送任务</div></div>
+    </section>
+
+  </aside>
+
+  <section class="card monitor">
+    <div class="monitor-head">
+      <input type="text" id="filter" class="mono" placeholder="过滤 ID / 数据（如 123 或 A0）">
+      <select id="chFilter">
+        <option value="all">全部通道</option>
+        <option value="0">CAN 1</option>
+        <option value="1">CAN 2</option>
+      </select>
+      <select id="dirFilter">
+        <option value="all">全部方向</option>
+        <option value="rx">仅接收</option>
+        <option value="tx">仅发送</option>
+      </select>
+      <label class="hint" style="display:flex;gap:5px;align-items:center">
+        <input type="checkbox" id="pause"> 暂停刷新
+      </label>
+      <label class="hint" style="display:flex;gap:5px;align-items:center">
+        <input type="checkbox" id="autoScroll" checked> 自动滚动
+      </label>
+      <div class="spacer"></div>
+      <button class="btn sm" id="btnClear">清空</button>
+      <button class="btn sm" id="btnExport">导出 CSV</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="stRx">0</b><span>接收帧</span></div>
+      <div class="stat"><b id="stTx">0</b><span>发送帧</span></div>
+      <div class="stat"><b id="stRate">0</b><span>帧/秒</span></div>
+      <div class="stat"><b id="stShow">0</b><span>当前显示</span></div>
+      <div class="stat"><b id="stDrop">0</b><span>丢弃</span></div>
+    </div>
+
+    <div class="table-wrap" id="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:64px">#</th>
+            <th style="width:104px">时间</th>
+            <th style="width:64px">通道</th>
+            <th style="width:64px">方向</th>
+            <th style="width:104px">ID</th>
+            <th style="width:64px">格式</th>
+            <th style="width:64px">类型</th>
+            <th style="width:48px">DLC</th>
+            <th>数据</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty">等待总线数据…<br>请先选择通道并点击「打开通道」</div>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const HEX = b => b.toString(16).toUpperCase().padStart(2, '0');
+
+const state = {
+  status: null,
+  cycles: [],
+  frames: [],        // 保留用于导出
+  pending: [],
+  paused: false,
+  filter: '',
+  chFilter: 'all',
+  dirFilter: 'all',
+  seq: 0,
+  maxRows: 3000,
+  maxFrames: 20000,
+  rateCount: 0,
+  rate: 0,
+};
+
+/* ---------------- 基础 UI ---------------- */
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function fmtTime(t) {
+  const d = new Date(t * 1000);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+}
+
+function fmtId(f) {
+  return f.ext
+    ? f.id.toString(16).toUpperCase().padStart(8, '0')
+    : f.id.toString(16).toUpperCase().padStart(3, '0');
+}
+
+/* ---------------- 数据字节输入 ---------------- */
+const byteInputs = [];
+for (let i = 0; i < 8; i++) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 2;
+  input.value = '00';
+  input.className = 'byte';
+  input.dataset.idx = i;
+  input.addEventListener('input', () => {
+    input.value = input.value.replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+    if (input.value.length === 2) {
+      const next = byteInputs[i + 1];
+      if (next) { next.focus(); next.select(); }
+    }
+  });
+  input.addEventListener('focus', () => input.select());
+  byteInputs.push(input);
+  $('#dataBytes').appendChild(input);
+}
+
+function syncDlcDisabled() {
+  const dlc = +$('#dlc').value;
+  const rtr = document.querySelector('input[name=kind]:checked').value === 'rtr';
+  byteInputs.forEach((el, i) => { el.disabled = rtr || i >= dlc; });
+}
+
+$('#dlc').addEventListener('change', syncDlcDisabled);
+document.querySelectorAll('input[name=kind]').forEach(r =>
+  r.addEventListener('change', syncDlcDisabled));
+syncDlcDisabled();
+
+/* ---------------- 配置加载 ---------------- */
+async function loadConfig() {
+  const cfg = await (await fetch('/api/config')).json();
+  $('#deviceType').innerHTML = cfg.device_types
+    .map(d => `<option value="${d.value}">${d.label}</option>`).join('');
+  $('#baud').innerHTML = cfg.baudrates
+    .map(b => `<option value="${b.value}"${b.value === 500000 ? ' selected' : ''}>${b.label}</option>`)
+    .join('');
+}
+
+/* ---------------- 状态渲染 ---------------- */
+function renderStatus(s) {
+  state.status = s;
+  const dll = s.dll;
+
+  const chipDll = $('#chipDll');
+  if (dll.loaded) {
+    chipDll.className = 'chip ok';
+    chipDll.innerHTML = dll.bridge ? '<i></i>32 位桥接已就绪' : '<i></i>DLL 已加载';
+  } else if (dll.sim) {
+    chipDll.className = 'chip warn';
+    chipDll.innerHTML = '<i></i>模拟模式';
+  } else {
+    chipDll.className = 'chip err';
+    chipDll.innerHTML = '<i></i>DLL 未加载';
+  }
+
+  const chs = s.devices.flatMap(d => d.channels.map(c => ({ ...c, dev: d })));
+  const chipDev = $('#chipDev');
+  if (chs.length) {
+    chipDev.className = 'chip ok';
+    chipDev.innerHTML = `<i></i>${chs.map(c => `CAN${c.channel + 1} @ ${c.baud / 1000}k`).join(' / ')}`;
+  } else {
+    chipDev.className = 'chip';
+    chipDev.innerHTML = '<i></i>设备未启动';
+  }
+
+  // 连接按钮状态（按当前选择的通道判断）
+  const curCh = +$('#channel').value;
+  const isOpen = chs.some(c => c.channel === curCh);
+  $('#btnOpen').disabled = isOpen;
+  $('#btnClose').disabled = !chs.length;
+  $('#btnBoard').disabled = !chs.length;
+
+  // DLL 信息区
+  const info = $('#dllInfo');
+  const banner = $('#banner');
+  const bits = `${dll.bits} 位 Python`;
+  if (dll.loaded) {
+    const env = dll.bridge
+      ? '32 位桥接进程（内置 py32 便携 Python）'
+      : `${dll.bits} 位 Python 直连`;
+    info.innerHTML = `DLL：<span class="mono">${dll.path}</span><br>运行环境：${env}`;
+    banner.classList.add('hidden');
+  } else if (dll.sim) {
+    info.innerHTML = `当前为<b>模拟模式</b>，数据由服务端模拟生成。<br>运行环境：${bits}`;
+    banner.className = 'banner';
+    banner.innerHTML = `<div><b>模拟模式</b>：${dll.error || '未加载 ControlCAN.dll'}。` +
+      `将厂商 DLL 放到 server.py 同目录，或在上方填写完整路径后点击「重新加载」。</div>`;
+  } else {
+    info.textContent = dll.error || 'DLL 未加载';
+    banner.className = 'banner err';
+    banner.textContent = dll.error || 'DLL 未加载';
+  }
+
+  $('#stRx').textContent = s.stats.rx;
+  $('#stTx').textContent = s.stats.tx;
+  $('#stDrop').textContent = s.stats.dropped;
+}
+
+function renderCycles(list) {
+  state.cycles = list;
+  $('#cycleCount').textContent = list.length ? `${list.length} 个进行中` : '';
+  const box = $('#cycleList');
+  if (!list.length) {
+    box.innerHTML = '<div class="hint">暂无周期发送任务</div>';
+    return;
+  }
+  box.innerHTML = list.map(c => `
+    <div class="cycle-item">
+      <span class="cid">${c.ext ? c.can_id.toString(16).toUpperCase().padStart(8, '0')
+                               : c.can_id.toString(16).toUpperCase().padStart(3, '0')}</span>
+      <span class="meta">CAN${c.channel + 1} · ${c.interval_ms}ms · ${c.data.map(HEX).join(' ')}</span>
+      <div class="spacer" style="flex:1"></div>
+      <span class="meta">${c.sent}</span>
+      <button class="btn sm danger" data-stop="${c.id}">停止</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-stop]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await fetch('/api/cyclic/' + btn.dataset.stop, { method: 'DELETE' });
+    });
+  });
+}
+
+/* ---------------- 帧显示 ---------------- */
+function matchFilter(f) {
+  if (state.chFilter !== 'all' && f.ch !== +state.chFilter) return false;
+  if (state.dirFilter !== 'all' && f.dir !== state.dirFilter) return false;
+  const q = state.filter.trim().toUpperCase();
+  if (!q) return true;
+  const idStr = fmtId(f);
+  const dataStr = f.data.map(HEX).join(' ');
+  return idStr.includes(q) || dataStr.includes(q) || String(f.id).toUpperCase().includes(q);
+}
+
+function makeRow(f) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td class="num">${++state.seq}</td>
+    <td class="time">${fmtTime(f.t)}</td>
+    <td>CAN${f.ch + 1}</td>
+    <td><span class="dir ${f.dir}">${f.dir === 'rx' ? 'RX' : 'TX'}</span></td>
+    <td>${fmtId(f)}</td>
+    <td>${f.ext ? '<span class="ext-tag">扩展</span>' : '标准'}</td>
+    <td>${f.rtr ? '远程' : '数据'}</td>
+    <td>${f.dlc}</td>
+    <td class="data">${f.rtr ? '—' : f.data.map(HEX).join(' ')}</td>`;
+  return tr;
+}
+
+function flushPending() {
+  const wrap = $('#tableWrap');
+  const tbody = $('#tbody');
+  const batch = state.pending;
+  state.pending = [];
+
+  if (batch.length) {
+    const frag = document.createDocumentFragment();
+    let shown = 0;
+    for (const f of batch) {
+      state.frames.push(f);
+      if (!matchFilter(f)) continue;
+      frag.appendChild(makeRow(f));
+      shown++;
+    }
+    if (state.frames.length > state.maxFrames) {
+      state.frames.splice(0, state.frames.length - state.maxFrames);
+    }
+    if (shown) {
+      tbody.appendChild(frag);
+      $('#empty').style.display = 'none';
+      while (tbody.children.length > state.maxRows) tbody.removeChild(tbody.firstChild);
+      if ($('#autoScroll').checked) wrap.scrollTop = wrap.scrollHeight;
+    }
+  }
+  $('#stShow').textContent = $('#tbody').children.length;
+}
+
+let rafPending = false;
+function scheduleFlush() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; flushPending(); });
+}
+
+/* ---------------- WebSocket ---------------- */
+let ws = null;
+let wsTimer = null;
+
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  const chip = $('#chipLink');
+
+  ws.onopen = () => {
+    chip.className = 'chip ok';
+    chip.innerHTML = '<i></i>实时已连接';
+    clearInterval(wsTimer);
+    wsTimer = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000);
+  };
+  ws.onmessage = ev => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'frames') {
+      state.rateCount += msg.frames.length;
+      if (!state.paused) {
+        state.pending.push(...msg.frames);
+        if (state.pending.length > 20000) state.pending.splice(0, state.pending.length - 20000);
+        scheduleFlush();
+      }
+    } else if (msg.type === 'status') {
+      renderStatus(msg.status);
+    } else if (msg.type === 'cycles') {
+      renderCycles(msg.cycles);
+    } else if (msg.type === 'log') {
+      toast(msg.msg, msg.level === 'error' ? 'error' : '');
+    }
+  };
+  ws.onclose = () => {
+    chip.className = 'chip err';
+    chip.innerHTML = '<i></i>实时断开';
+    clearInterval(wsTimer);
+    setTimeout(connectWS, 2000);
+  };
+  ws.onerror = () => ws.close();
+}
+
+/* ---------------- 操作 ---------------- */
+async function api(path, body, method = 'POST') {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.error || data.detail || '请求失败');
+  return data;
+}
+
+$('#btnOpen').addEventListener('click', async () => {
+  try {
+    await api('/api/open', {
+      device_type: +$('#deviceType').value,
+      device_index: +$('#deviceIndex').value,
+      channel: +$('#channel').value,
+      baud: +$('#baud').value,
+    });
+    toast(`设备已启动（CAN ${+$('#channel').value + 1} @ ${+$('#baud').value / 1000}k）`, 'ok');
+  } catch (e) { toast('启动失败：' + e.message, 'error'); }
+});
+
+$('#btnClose').addEventListener('click', async () => {
+  try {
+    await api('/api/device/close', {});
+    toast('设备已关闭，CAN 盒已释放', 'ok');
+  } catch (e) { toast('关闭失败：' + e.message, 'error'); }
+});
+
+$('#btnBoard').addEventListener('click', async () => {
+  try {
+    const data = await (await fetch('/api/board')).json();
+    if (!data.boards.length) return toast('未读取到设备信息（需先打开通道）', 'error');
+    const b = data.boards[0];
+    toast(`${b.hw_type} | 序列号 ${b.serial} | HW ${b.hw_version} FW ${b.fw_version} | ${b.can_num} 通道`, 'ok');
+  } catch (e) { toast(e.message, 'error'); }
+});
+
+$('#btnReloadDll').addEventListener('click', async () => {
+  try {
+    const path = $('#dllPath').value.trim();
+    const data = await api('/api/dll/reload', { path: path || null });
+    renderStatus(data.status);
+    toast(data.ok ? 'DLL 重新加载成功' : '仍未加载到 DLL', data.ok ? 'ok' : 'error');
+  } catch (e) { toast(e.message, 'error'); }
+});
+
+function buildPayload() {
+  const dlc = +$('#dlc').value;
+  const ext = document.querySelector('input[name=fmt]:checked').value === 'ext';
+  const rtr = document.querySelector('input[name=kind]:checked').value === 'rtr';
+  const raw = $('#canId').value.trim().replace(/^0x/i, '');
+  if (!/^[0-9a-fA-F]+$/.test(raw)) throw new Error('帧 ID 需为十六进制数字');
+  const can_id = parseInt(raw, 16);
+  const max = ext ? 0x1FFFFFFF : 0x7FF;
+  if (can_id > max) throw new Error(ext ? '扩展帧 ID 超出范围' : '标准帧 ID 最大 0x7FF');
+  const data = [];
+  for (let i = 0; i < dlc; i++) {
+    const v = byteInputs[i].value.trim();
+    data.push(v === '' ? 0 : parseInt(v, 16));
+  }
+  return {
+    channel: +$('#channel').value,
+    can_id,
+    ext,
+    rtr,
+    data: rtr ? [] : data,
+  };
+}
+
+function pushHistory(payload) {
+  const item = {
+    id: payload.can_id.toString(16).toUpperCase(),
+    ext: payload.ext,
+    rtr: payload.rtr,
+    data: payload.data.map(HEX),
+  };
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('can.history') || '[]'); } catch (_) {}
+  list = list.filter(x => !(x.id === item.id && x.ext === item.ext &&
+    x.data.join() === item.data.join() && x.rtr === item.rtr));
+  list.unshift(item);
+  list = list.slice(0, 8);
+  localStorage.setItem('can.history', JSON.stringify(list));
+  renderHistory();
+}
+
+function renderHistory() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('can.history') || '[]'); } catch (_) {}
+  $('#history').innerHTML = list.map((x, i) => `
+    <span class="hchip" data-i="${i}">${x.ext ? 'EXT ' : ''}${x.id} ${x.data.join(' ')}</span>
+  `).join('');
+  $('#history').querySelectorAll('[data-i]').forEach(el => {
+    el.addEventListener('click', () => {
+      const it = list[+el.dataset.i];
+      $('#canId').value = it.id;
+      document.querySelector(`input[name=fmt][value=${it.ext ? 'ext' : 'std'}]`).checked = true;
+      document.querySelector(`input[name=kind][value=${it.rtr ? 'rtr' : 'data'}]`).checked = true;
+      $('#dlc').value = String(it.data.length || 8);
+      byteInputs.forEach((inp, i) => { inp.value = it.data[i] || '00'; });
+      syncDlcDisabled();
+    });
+  });
+}
+
+$('#btnSend').addEventListener('click', async () => {
+  try {
+    const payload = buildPayload();
+    await api('/api/send', payload);
+    pushHistory(payload);
+  } catch (e) { toast('发送失败：' + e.message, 'error'); }
+});
+
+$('#btnCycle').addEventListener('click', async () => {
+  try {
+    const payload = buildPayload();
+    const ms = Math.max(10, +$('#cycleMs').value || 100);
+    const data = await api('/api/cyclic', { ...payload, interval_ms: ms });
+    renderCycles(data.cycles);
+    toast(`周期发送已启动（${ms}ms）`, 'ok');
+  } catch (e) { toast('启动失败：' + e.message, 'error'); }
+});
+
+$('#btnClearData').addEventListener('click', () => {
+  byteInputs.forEach(i => { i.value = '00'; });
+});
+
+$('#btnClear').addEventListener('click', () => {
+  $('#tbody').innerHTML = '';
+  state.frames = [];
+  state.seq = 0;
+  state.pending = [];
+  $('#empty').style.display = 'block';
+  $('#stShow').textContent = '0';
+});
+
+$('#btnExport').addEventListener('click', () => {
+  if (!state.frames.length) return toast('没有可导出的数据', 'error');
+  const rows = [['时间', '通道', '方向', 'ID', '格式', '类型', 'DLC', '数据']];
+  for (const f of state.frames) {
+    rows.push([
+      fmtTime(f.t), 'CAN' + (f.ch + 1), f.dir.toUpperCase(), fmtId(f),
+      f.ext ? '扩展' : '标准', f.rtr ? '远程' : '数据', f.dlc,
+      f.rtr ? '' : f.data.map(HEX).join(' '),
+    ]);
+  }
+  const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `can_log_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+$('#pause').addEventListener('change', e => {
+  state.paused = e.target.checked;
+  if (state.paused) { state.pending = []; }
+});
+
+$('#filter').addEventListener('input', e => {
+  state.filter = e.target.value;
+  rerender();
+});
+$('#chFilter').addEventListener('change', e => { state.chFilter = e.target.value; rerender(); });
+$('#dirFilter').addEventListener('change', e => { state.dirFilter = e.target.value; rerender(); });
+
+function rerender() {
+  const tbody = $('#tbody');
+  tbody.innerHTML = '';
+  state.seq = 0;
+  const frag = document.createDocumentFragment();
+  const matched = state.frames.filter(matchFilter).slice(-state.maxRows);
+  for (const f of matched) frag.appendChild(makeRow(f));
+  tbody.appendChild(frag);
+  $('#empty').style.display = tbody.children.length ? 'none' : 'block';
+  $('#stShow').textContent = tbody.children.length;
+}
+
+$('#channel').addEventListener('change', () => {
+  if (state.status) renderStatus(state.status);
+});
+
+$('#canId').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { byteInputs[0].focus(); e.preventDefault(); }
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('#btnSend').click();
+});
+
+/* ---------------- 定时器 ---------------- */
+setInterval(() => {
+  state.rate = state.rateCount;
+  state.rateCount = 0;
+  $('#stRate').textContent = state.rate;
+}, 1000);
+
+/* ---------------- 启动 ---------------- */
+(async function init() {
+  try { await loadConfig(); } catch (e) { toast('配置加载失败：' + e.message, 'error'); }
+  renderHistory();
+  try {
+    const s = await (await fetch('/api/status')).json();
+    renderStatus(s);
+    if (s.dll.path) $('#dllPath').placeholder = s.dll.path;
+  } catch (e) { /* WS 会补上状态 */ }
+  connectWS();
+})();
+</script>
+</body>
+</html>

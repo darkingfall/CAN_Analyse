@@ -1,0 +1,11 @@
+# Python 运行时不入库
+canalyst2-web/py32/
+
+# 快捷方式与运行日志
+*.lnk
+canalyst2-web/_srv.err
+canalyst2-web/_srv.out
+
+# Python 字节码
+__pycache__/
+*.pyc
