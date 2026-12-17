@@ -1,8 +1,7 @@
 # Python 运行时不入库
 py32/
 
-# 快捷方式与运行日志
-*.lnk
+# 运行日志
 _srv.err
 _srv.out
 
